@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@latest/ol.css">
   <link href="css/main.css" rel="stylesheet" type="text/css">
+
+
 </head>
 
 <body>
@@ -66,33 +68,41 @@
   <div id="timeline-container">
     <div id="timeline-flex-row">
       <div id="timeline-slider-col">
-        <input type="range" id="timeline" min="1820" max="2020" step="5" value="2020">
+        <input type="range" id="timeline" min="1820" max="2020" step="1" value="2020">
+         <div id="year-badge" class="year-badge"></div>
         <div id="timeline-ticks"></div>
-      </div>
-      <div id="timeline-ano-col">
-        <span id="timeline-label">Ano:</span>
-        <span id="year-value">2020</span>
       </div>
     </div>
     
-    <!-- Botões de controle -->
     <div id="timeline-controls">
-      <!-- Botão de expansão para fatos históricos -->
-      <div id="timeline-facts-toggle">
-        <button id="facts-button">
-          <span>Fatos Históricos</span>
-          <svg class="facts-icon" viewBox="0 0 24 24"><path d="M7,10L12,15L17,10H7Z"></path></svg>
-        </button>
-      </div>
-      
-      <!-- Botão para alternar camada de satélite -->
-      <div id="satellite-toggle">
-        <button id="satellite-button">
-          <span>Satélite</span>
-          <svg class="satellite-icon" viewBox="0 0 24 24"><path d="M5,18L8.5,13.5L11,16.5L14.5,12L19,18M17,7A3,3 0 0,1 20,10A3,3 0 0,1 17,13A3,3 0 0,1 14,10A3,3 0 0,1 17,7M17,9A1,1 0 0,0 16,10A1,1 0 0,0 17,11A1,1 0 0,0 18,10A1,1 0 0,0 17,9Z"></path></svg>
-        </button>
-      </div>
-    </div>
+  <div id="timeline-facts-toggle">
+    <button id="facts-button">
+      <span>Fatos</span>
+      <svg class="facts-icon" viewBox="0 0 24 24"><path d="M7,10L12,15L17,10H7Z"></path></svg>
+    </button>
+  </div>
+
+  <div id="timeline-layers-toggle">
+    <button id="layers-button">
+      <span>Camadas</span>
+      <svg class="layers-icon" viewBox="0 0 24 24"><path d="M7,10L12,15L17,10H7Z"></path></svg>
+    </button>
+  </div>
+
+  <div id="satellite-toggle">
+    <button id="satellite-button">
+      <span>Satélite</span>
+      <svg class="satellite-icon" viewBox="0 0 24 24"><path d="M5,18L8.5,13.5L11,16.5L14.5,12L19,18M17,7A3,3 0 0,1 20,10A3,3 0 0,1 17,13A3,3 0 0,1 14,10A3,3 0 0,1 17,7M17,9A1,1 0 0,0 16,10A1,1 0 0,0 17,11A1,1 0 0,0 18,10A1,1 0 0,0 17,9Z"></path></svg>
+    </button>
+  </div>
+</div>
+
+<!-- Painel expansível de camadas, mesmo padrão do painel de fatos históricos -->
+<div id="timeline-layers-panel">
+  <div id="layers-list-container">
+    <!-- itens de camada inseridos via JS pelo LayerManager -->
+  </div>
+</div>
     
     <!-- Painel expansível de fatos históricos -->
     <div id="timeline-facts-panel">
@@ -115,40 +125,76 @@
   <script src="data/Area_Urbana_4.js"></script>
   <script src="data/Logradouros_6.js"></script>
   <script src="data/EdifciosHistricos_7.js"></script>
+  <script src="data/Limite_de_bairros_4.js"></script>
   <script src="styles/Agua_Niteroi_0_style.js"></script>
   <script src="styles/Terreno_Niteroi_1_style.js"></script>
   <script src="styles/Lagunas_2_style.js"></script>
   <script src="styles/Area_Urbana_4_style.js"></script>
+  <script src="styles/Logradouros_6_style_Margin.js"></script>
   <script src="styles/Logradouros_6_style.js"></script>
   <script src="styles/EdifciosHistricos_7_style.js"></script>
+  <script src="styles/Limite_de_bairros_4_style.js"></script>
   <script src="js/popups.js"></script>
   <script src="js/historical-facts.js"></script>
+  <script src="js/layers.js"></script>
   <script>
     // Função para gerar ticks de anos responsivos
-    function renderTimelineTicks() {
-      const ticksDiv = document.getElementById('timeline-ticks');
-      const slider = document.getElementById('timeline');
-      const min = 1820; // fixo para garantir ticks corretos
-      const max = parseInt(slider.max);
-      const step = parseInt(slider.step);
-      let nTicks = Math.floor(slider.offsetWidth / 60);
-      if (window.innerWidth < 600) nTicks = Math.floor(slider.offsetWidth / 44);
-      nTicks = Math.max(4, Math.min(nTicks, Math.floor((max-min)/step)+1));
-      let ticks = [];
-      let range = max - min;
-      let interval = Math.round(range / (nTicks-1) / step) * step;
-      if (interval < step) interval = step;
-      for (let year = min; year <= max; year += interval) {
-        ticks.push(year);
-      }
-      if (ticks[ticks.length-1] !== max) ticks[ticks.length-1] = max;
-      ticksDiv.innerHTML = '';
-      for (let i=0; i<ticks.length; i++) {
-        const span = document.createElement('span');
-        span.textContent = ticks[i];
-        ticksDiv.appendChild(span);
-      }
-    }
+function renderTimelineTicks() {
+  const ticksDiv = document.getElementById('timeline-ticks');
+  const slider = document.getElementById('timeline');
+  const min = 1820;
+  const max = parseInt(slider.max);
+  const step = parseInt(slider.step);
+  const sliderWidth = slider.offsetWidth;
+  const thumbWidth = 18; // mesmo valor usado em updateBadgePosition
+
+  let nTicks = Math.floor(sliderWidth / 60);
+  if (window.innerWidth < 600) nTicks = Math.floor(sliderWidth / 44);
+  nTicks = Math.max(4, Math.min(nTicks, Math.floor((max-min)/step)+1));
+
+  let ticks = [];
+  let range = max - min;
+  let interval = Math.round(range / (nTicks-1) / step) * step;
+  if (interval < step) interval = step;
+  for (let year = min; year <= max; year += interval) {
+    ticks.push(year);
+  }
+  if (ticks[ticks.length-1] !== max) ticks[ticks.length-1] = max;
+
+  ticksDiv.innerHTML = '';
+  ticks.forEach(year => {
+    const percent = (year - min) / (max - min);
+    const offset = percent * (sliderWidth - thumbWidth) + thumbWidth / 2;
+
+    const span = document.createElement('span');
+    span.textContent = year;
+    span.style.left = offset + 'px';
+    ticksDiv.appendChild(span);
+  });
+}
+
+    const slider = document.getElementById('timeline');
+    const badge = document.getElementById('year-badge');
+
+  function updateBadgePosition() {
+    const min = Number(slider.min);
+    const max = Number(slider.max);
+    const value = Number(slider.value);
+    const percent = (value - min) / (max - min);
+
+    // largura do thumb precisa bater com o CSS do seu slider (ex: 18px)
+    const thumbWidth = 18;
+    const sliderWidth = slider.offsetWidth;
+    const offset = percent * (sliderWidth - thumbWidth) + thumbWidth / 2;
+
+    badge.style.left = offset + 'px';
+    badge.textContent = value;
+}
+
+slider.addEventListener('input', updateBadgePosition);
+window.addEventListener('resize', updateBadgePosition); // reposiciona se a tela mudar de tamanho
+updateBadgePosition(); // roda uma vez ao carregar
+
     window.addEventListener('resize', renderTimelineTicks);
     setTimeout(renderTimelineTicks, 200);
     // Atualizar ticks ao carregar e ao mudar tamanho
@@ -210,16 +256,7 @@
       title: 'Terreno',
       renderMode: 'image',
       updateWhileAnimating: false,
-      updateWhileInteracting: false,
-      // Simplificação baseada no zoom
-      style: function(feature, resolution) {
-        // Simplificar geometria em zoom baixo
-        if (resolution > 10) {
-          const simplified = feature.getGeometry().simplify(resolution * 2);
-          feature.setGeometry(simplified);
-        }
-        return style_Terreno_Niteroi_1(feature, resolution);
-      }
+      updateWhileInteracting: false
     });
 
     // Camada de relevo sombreado (imagem)
@@ -266,14 +303,42 @@
       renderer: 'webgl'
     });
 
-    // Logradouros (com timeline)
-    let logradourosSource = new ol.source.Vector({});
-    let logradourosLayer = new ol.layer.Vector({
-      source: logradourosSource,
-      style: style_Logradouros_6,
-      title: 'Logradouros (ruas)',
-      renderer: 'webgl'
-    });
+// Uma única fonte, compartilhada pelas duas camadas
+let logradourosSource = new ol.source.Vector({});
+
+// Camada de margem (borda), desenhada por baixo
+let logradourosMarginLayer = new ol.layer.Vector({
+  source: logradourosSource,             // <- mesma fonte da principal
+  style: style_Logradouros_6_style_Margin,
+  title: 'Margem das Ruas',
+  renderer: 'webgl',
+  declutter: true
+});
+
+// Camada principal (traço + label)
+let logradourosLayer = new ol.layer.Vector({
+  source: logradourosSource,             // <- mesma fonte
+  style: style_Logradouros_6,
+  title: 'Logradouros (ruas)',
+  renderer: 'webgl',
+  declutter: true
+});
+
+// Limite de Bairros
+const limiteBairrosSource = new ol.source.Vector({
+  features: new ol.format.GeoJSON().readFeatures(
+    json_Limite_de_bairros_4,
+    { featureProjection: 'EPSG:3857' }
+  )
+});
+
+const limiteBairrosLayer = new ol.layer.Vector({
+  source: limiteBairrosSource,
+  style: style_Limite_de_bairros_4,
+  title: 'Limite de Bairros',
+  renderer: 'webgl',
+  declutter: true
+});
 
     let timelineUpdateTimeout;
     function atualizarCamadasTemporaisDebounced(ano) {
@@ -316,8 +381,10 @@
         relevoLayer,
         lagunasLayer,
         areaUrbanaLayer,
-        logradourosLayer,
+        logradourosMarginLayer, // Margem primeiro
+        logradourosLayer,       // Traço depois
         edifLayer,
+        limiteBairrosLayer,
         googleSatellite  // Adicionando a camada do Google Maps
       ],
       view: new ol.View({
@@ -360,10 +427,8 @@
 
     // Controle timeline
     const timeline = document.getElementById('timeline');
-    const yearValue = document.getElementById('year-value');
     timeline.addEventListener('input', function() {
       anoAtual = parseInt(this.value);
-      yearValue.textContent = anoAtual;
       atualizarCamadasTemporaisDebounced(anoAtual); // Usar versão com debounce
       renderTimelineTicks();
     });
@@ -376,25 +441,22 @@
     
     // Inicializa o sistema de busca
     const searchManager = new SearchManager(map, logradourosLayer, edifLayer);
-    
-    // Controle de camada de satélite
-    const satelliteButton = document.getElementById('satellite-button');
-    satelliteButton.addEventListener('click', function() {
-      // Alterna a visibilidade da camada de satélite
-      const isVisible = googleSatellite.getVisible();
-      googleSatellite.setVisible(!isVisible);
-      
-      // Atualiza a aparência do botão
-      this.classList.toggle('active');
-      
-      // Ajusta a opacidade das camadas base quando o satélite está ativo
-      if (!isVisible) {
+
+    // Função central que liga/desliga o satélite e mantém o atalho e o
+    // item dentro do painel de Camadas sincronizados entre si.
+    function alternarSatelite(ativar) {
+      googleSatellite.setVisible(ativar);
+      satelliteButton.classList.toggle('active', ativar);
+      layerManager.setActive('satellite', ativar);
+
+      if (ativar) {
         // Satélite ativado: reduz a opacidade das camadas base
         aguaLayer.setOpacity(0.6);
         terrenoLayer.setOpacity(0.6);
         lagunasLayer.setOpacity(0.6);
         areaUrbanaLayer.setOpacity(0.8);
         // Mantém as camadas temporais visíveis por cima do satélite
+        logradourosMarginLayer.setOpacity(1);
         logradourosLayer.setOpacity(1);
         edifLayer.setOpacity(1);
       } else {
@@ -404,9 +466,53 @@
         lagunasLayer.setOpacity(1);
         areaUrbanaLayer.setOpacity(1);
       }
-      
+
       // Força uma atualização das camadas temporais para garantir boa visualização
       atualizarCamadasTemporais(anoAtual);
+    }
+
+    // Painel de Camadas (largura total, embutido na timeline, com sub-abas)
+    const layerManager = new LayerManager(map, 'layers-list-container', [
+      {
+        key: 'vetoriais',
+        label: 'Vetoriais',
+        items: [
+          { key: 'edificios', label: 'Edifícios Históricos', layer: edifLayer },
+          { key: 'logradouros', label: 'Logradouros (ruas)', layer: logradourosLayer,
+            onToggle: (ativo) => logradourosMarginLayer.setVisible(ativo) },
+          { key: 'area-urbana', label: 'Área Urbana', layer: areaUrbanaLayer },
+          { key: 'limite-bairros', label: 'Limite de Bairros', layer: limiteBairrosLayer },
+
+        ]
+      },
+      { key: 'mapas-antigos', label: 'Mapas antigos', items: [] },
+      { key: 'imagens-aereas', label: 'Imagens aéreas', items: [
+                  { key: 'satellite', label: 'Satélite', layer: googleSatellite,
+            onToggle: (ativo) => alternarSatelite(ativo) }
+      ] }
+    ]);
+
+    // Botão-atalho de satélite (fora do painel), sincronizado com o item acima
+    const satelliteButton = document.getElementById('satellite-button');
+    satelliteButton.addEventListener('click', function() {
+      alternarSatelite(!googleSatellite.getVisible());
+    });
+
+    // Toggle do painel de Camadas + fecha o painel de Fatos Históricos (acordeão)
+    const layersButton = document.getElementById('layers-button');
+    const layersPanel = document.getElementById('timeline-layers-panel');
+    const factsButtonEl = document.getElementById('facts-button');
+    const factsPanelEl = document.getElementById('timeline-facts-panel');
+
+    layersButton.addEventListener('click', function() {
+      const abrindo = !layersPanel.classList.contains('expanded');
+      layersPanel.classList.toggle('expanded', abrindo);
+      layersButton.classList.toggle('expanded', abrindo);
+
+      if (abrindo) {
+        factsPanelEl.classList.remove('expanded');
+        factsButtonEl.classList.remove('expanded');
+      }
     });
   </script>
 </body>
